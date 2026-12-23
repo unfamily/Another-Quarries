@@ -15,6 +15,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.unfamily.another_quarries.config.ModConfig;
+import net.unfamily.another_quarries.integration.anotherstages.AnotherStagesCompat;
 
 import java.util.HashSet;
 import java.util.List;
@@ -55,6 +56,9 @@ public final class QuarryMiningFilters {
             return false;
         }
         BlockState state = level.getBlockState(pos);
+        if (AnotherStagesCompat.isBlocked(level, pos)) {
+            return false;
+        }
         if (state.getBlock() instanceof LiquidBlock) {
             return isHandledFluidBlock(state);
         }
@@ -83,6 +87,9 @@ public final class QuarryMiningFilters {
             return false;
         }
         BlockState state = level.getBlockState(pos);
+        if (AnotherStagesCompat.isBlocked(level, pos)) {
+            return false;
+        }
         if (state.getBlock() instanceof LiquidBlock) {
             return false;
         }

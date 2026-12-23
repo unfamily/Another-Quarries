@@ -7,14 +7,13 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.unfamily.another_quarries.AnotherQuarries;
 
 import java.util.function.Supplier;
 
 public final class MachineGuiButtons {
     public static final int ICON_SIZE = 16;
     public static final ResourceLocation REDSTONE_GUI =
-            ResourceLocation.fromNamespaceAndPath(AnotherQuarries.MOD_ID, "textures/gui/redstone_gui.png");
+            ResourceLocation.fromNamespaceAndPath("iska_lib", "textures/gui/redstone_gui.png");
 
     private MachineGuiButtons() {}
 

@@ -26,21 +26,21 @@ import net.unfamily.another_quarries.util.QuarryAreaLogic;
 import java.util.List;
 
 public class QuarryMenu extends AbstractContainerMenu {
-    public static final int GUI_WIDTH = 220;
-    public static final int GUI_HEIGHT = 240;
+    public static final int GUI_WIDTH = 320;
+    public static final int GUI_HEIGHT = 256;
 
-    public static final int BUFFER_SLOTS_X = 30;
-    public static final int BUFFER_SLOTS_Y = 25;
-    public static final int EQUIPMENT_SLOTS_X = 30;
-    public static final int EQUIPMENT_SLOTS_Y = 126;
-    public static final int PLAYER_INVENTORY_X = 30;
-    public static final int PLAYER_INVENTORY_Y = 158;
-    public static final int PLAYER_HOTBAR_Y = 216;
+    public static final int BUFFER_SLOTS_X = 80;
+    public static final int BUFFER_SLOTS_Y = 24;
+    public static final int EQUIPMENT_SLOTS_X = 80;
+    public static final int EQUIPMENT_SLOTS_Y = 82;
+    public static final int PLAYER_INVENTORY_X = 80;
+    public static final int PLAYER_INVENTORY_Y = 171;
+    public static final int PLAYER_HOTBAR_Y = 229;
 
-    public static final int CONTROL_BAND_LEFT = 29;
-    public static final int CONTROL_BAND_TOP = 81;
-    public static final int CONTROL_BAND_RIGHT = 191;
-    public static final int CONTROL_BAND_BOTTOM = 121;
+    public static final int CONTROL_BAND_LEFT = 32;
+    public static final int CONTROL_BAND_TOP = 102;
+    public static final int CONTROL_BAND_RIGHT = 268;
+    public static final int CONTROL_BAND_BOTTOM = 168;
     public static final int CONTROL_BAND_WIDTH = CONTROL_BAND_RIGHT - CONTROL_BAND_LEFT;
     public static final int CONTROL_BAND_HEIGHT = CONTROL_BAND_BOTTOM - CONTROL_BAND_TOP;
 

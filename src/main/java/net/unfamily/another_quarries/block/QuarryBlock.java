@@ -10,6 +10,7 @@ import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.ItemInteractionResult;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
@@ -127,16 +128,39 @@ public final class QuarryBlock extends BaseEntityBlock {
     }
 
     @Override
+    public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
+        if (!level.isClientSide() && level.getBlockEntity(pos) instanceof QuarryBlockEntity quarry) {
+            boolean keep = !player.isCreative() && state.canHarvestBlock(level, pos, player);
+            if (keep) {
+                quarry.markPendingKeepOnDrop();
+            } else {
+                quarry.drops();
+            }
+        }
+        return super.playerWillDestroy(level, pos, state, player);
+    }
+
+    @Override
     protected List<ItemStack> getDrops(BlockState state, LootParams.Builder builder) {
         List<ItemStack> drops = super.getDrops(state, builder);
-        if (drops.isEmpty()) {
+        BlockEntity blockEntity = builder.getOptionalParameter(LootContextParams.BLOCK_ENTITY);
+        if (!(blockEntity instanceof QuarryBlockEntity quarry)) {
             return drops;
         }
-        BlockEntity blockEntity = builder.getOptionalParameter(LootContextParams.BLOCK_ENTITY);
-        if (blockEntity instanceof QuarryBlockEntity quarry) {
-            return List.of(quarry.createDropStack(state));
+        if (drops.isEmpty()) {
+            quarry.drops();
+            return drops;
         }
-        return drops;
+        return List.of(quarry.createDropStack(state));
+    }
+
+    @Override
+    public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack stack) {
+        super.setPlacedBy(level, pos, state, placer, stack);
+        if (!level.isClientSide() && placer instanceof Player player
+                && level.getBlockEntity(pos) instanceof QuarryBlockEntity quarry) {
+            quarry.claimOwnerIfMissing(player);
+        }
     }
 
     @Override
@@ -151,7 +175,7 @@ public final class QuarryBlock extends BaseEntityBlock {
             BlockEntity blockEntity = level.getBlockEntity(pos);
             if (blockEntity instanceof QuarryBlockEntity quarry) {
                 quarry.setPreviewEnabled(false);
-                quarry.drops();
+                quarry.spillUnlessKept();
             }
             if (!movedByPiston) {
                 StructureQuarryVisualRefresh.refreshAround(level, pos);

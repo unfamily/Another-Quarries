@@ -55,11 +55,13 @@ public final class QuarryMiningEngine {
             return false;
         }
 
+        QuarryMiningContext.activate(quarry);
         QuarryFluidMining.activate(quarry.createFluidRules());
         try {
             return tickServer(serverLevel, level);
         } finally {
             QuarryFluidMining.deactivate();
+            QuarryMiningContext.deactivate();
         }
     }
 

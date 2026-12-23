@@ -50,6 +50,7 @@ import org.jetbrains.annotations.Nullable;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 
 import java.util.List;
+import java.util.UUID;
 
 public class QuarryBlockEntity extends BlockEntity implements MenuProvider, QuarryFluidRules.Sink {
     public static final int BUFFER_SLOT_COUNT = 27;
@@ -89,6 +90,12 @@ public class QuarryBlockEntity extends BlockEntity implements MenuProvider, Quar
     private int redstoneMode;
     private QuarryDiggingMode diggingMode = QuarryDiggingMode.VOLUME;
     private boolean previousCanWork;
+    /** Skip spill while a harvest is expected to copy BE data onto the dropped item. */
+    private boolean pendingKeepOnDrop;
+    /** True after contents were written to the dropped item or already spilled. */
+    private boolean dropResolved;
+    @Nullable
+    private UUID ownerPlayer;
 
     private final QuarryBufferHandler bufferHandler;
     private final ItemStackHandler equipmentHandler;
@@ -479,10 +486,24 @@ public class QuarryBlockEntity extends BlockEntity implements MenuProvider, Quar
                 QuarryDrillAssigner.resolveDrill(equipment));
     }
 
+    public @Nullable UUID getOwnerPlayer() {
+        return ownerPlayer;
+    }
+
+    /** Assigns the first interacting/placing player when the quarry has no owner yet. */
+    public void claimOwnerIfMissing(Player player) {
+        if (ownerPlayer != null || player == null) {
+            return;
+        }
+        ownerPlayer = player.getUUID();
+        setChanged();
+    }
+
     public void openMenu(Player player) {
         if (!(player instanceof ServerPlayer serverPlayer)) {
             return;
         }
+        claimOwnerIfMissing(serverPlayer);
         serverPlayer.openMenu(this, buf -> buf.writeBlockPos(getBlockPos()));
     }
 
@@ -549,8 +570,24 @@ public class QuarryBlockEntity extends BlockEntity implements MenuProvider, Quar
         be.updateMiningChunkTickets(serverLevel);
     }
 
+    public void markPendingKeepOnDrop() {
+        pendingKeepOnDrop = true;
+    }
+
+    /** Spill buffer and equipment unless a keep-on-drop harvest is still pending. */
+    public void spillUnlessKept() {
+        if (pendingKeepOnDrop || dropResolved) {
+            return;
+        }
+        spillContents();
+    }
+
     public void drops() {
-        if (level == null || level.isClientSide()) {
+        spillContents();
+    }
+
+    private void spillContents() {
+        if (dropResolved || level == null || level.isClientSide()) {
             return;
         }
         for (int i = 0; i < bufferHandler.getSlots(); i++) {
@@ -567,11 +604,19 @@ public class QuarryBlockEntity extends BlockEntity implements MenuProvider, Quar
                 equipmentHandler.setStackInSlot(i, ItemStack.EMPTY);
             }
         }
+        dropResolved = true;
+        pendingKeepOnDrop = false;
         setChanged();
     }
 
     public ItemStack createDropStack(BlockState state) {
-        return new ItemStack(state.getBlock());
+        ItemStack stack = new ItemStack(state.getBlock());
+        if (level != null) {
+            saveToItem(stack, level.registryAccess());
+        }
+        dropResolved = true;
+        pendingKeepOnDrop = false;
+        return stack;
     }
 
     private void updateMiningChunkTickets(ServerLevel serverLevel) {
@@ -612,6 +657,9 @@ public class QuarryBlockEntity extends BlockEntity implements MenuProvider, Quar
         tag.putInt("RedstoneMode", redstoneMode);
         tag.putInt("Energy", energyStorage.getEnergyStored());
         tag.putBoolean("PreviousCanWork", previousCanWork);
+        if (ownerPlayer != null) {
+            tag.putUUID("ownerPlayer", ownerPlayer);
+        }
         tag.putInt("EquipmentVersion", QuarryEquipmentSlots.EQUIPMENT_LAYOUT_VERSION);
         tag.put("Buffer", bufferHandler.serializeNBT(registries));
         tag.put("Equipment", equipmentHandler.serializeNBT(registries));
@@ -639,6 +687,7 @@ public class QuarryBlockEntity extends BlockEntity implements MenuProvider, Quar
         diggingMode = QuarryDiggingMode.fromId(tag.contains("DiggingMode") ? tag.getInt("DiggingMode") : QuarryDiggingMode.VOLUME.getId());
         redstoneMode = normalizeRedstoneMode(tag.contains("RedstoneMode") ? tag.getInt("RedstoneMode") : 0);
         previousCanWork = tag.getBoolean("PreviousCanWork");
+        ownerPlayer = tag.hasUUID("ownerPlayer") ? tag.getUUID("ownerPlayer") : null;
         energyStorage.setEnergy(tag.contains("Energy") ? tag.getInt("Energy") : 0);
         int equipmentVersion = tag.contains("EquipmentVersion") ? tag.getInt("EquipmentVersion") : 1;
         if (equipmentVersion < LAST_RESIZE_FREE_LAYOUT_VERSION) {

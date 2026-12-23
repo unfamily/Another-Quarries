@@ -8,7 +8,6 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
@@ -16,7 +15,6 @@ import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.network.PacketDistributor;
-import net.unfamily.another_quarries.AnotherQuarries;
 import net.unfamily.another_quarries.block.entity.QuarryBlockEntity;
 import net.unfamily.another_quarries.config.ModConfig;
 import net.unfamily.another_quarries.item.QuarryEquipmentSlots;
@@ -37,55 +35,61 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class QuarryScreen extends AbstractContainerScreen<QuarryMenu> {
-    private static final ResourceLocation BACKGROUND = ResourceLocation.fromNamespaceAndPath(
-            AnotherQuarries.MOD_ID, "textures/gui/backgrounds/quarry.png");
-    private static final ResourceLocation ENERGY_BAR_TEXTURE =
-            ResourceLocation.fromNamespaceAndPath(AnotherQuarries.MOD_ID, "textures/gui/energy_bar.png");
-
     private static final int CLOSE_BUTTON_SIZE = 12;
     private static final int CLOSE_BUTTON_X = QuarryMenu.GUI_WIDTH - CLOSE_BUTTON_SIZE - 5;
     private static final int CLOSE_BUTTON_Y = 5;
-    private static final int TITLE_Y = 8;
+    private static final int TITLE_Y = 6;
 
     private static final int BUTTON_W = 14;
     private static final int BUTTON_H = 12;
     private static final int GAP = 3;
     private static final int ROW2_Y = QuarryMenu.CONTROL_BAND_TOP + 19;
     private static final int ROW1_Y = ROW2_Y - BUTTON_H - 2;
-    private static final int ENERGY_BAR_WIDTH = 8;
-    private static final int ENERGY_BAR_HEIGHT = 32;
-    private static final int ENERGY_BAR_X = QuarryMenu.CONTROL_BAND_RIGHT - ENERGY_BAR_WIDTH - 5;
-    private static final int ENERGY_BAR_Y = QuarryMenu.CONTROL_BAND_TOP + 1;
+    private static final int ENERGY_BAR_WIDTH = QuarryGuiChrome.ENERGY_W;
+    private static final int ENERGY_BAR_HEIGHT = QuarryGuiChrome.ENERGY_H;
+    /** Left of the buffer grid, vertically centered on the three buffer rows. */
+    private static final int ENERGY_BAR_X = QuarryMenu.BUFFER_SLOTS_X - 1 - 4 - ENERGY_BAR_WIDTH;
+    private static final int ENERGY_BAR_Y = QuarryMenu.BUFFER_SLOTS_Y + (3 * 18 - ENERGY_BAR_HEIGHT) / 2;
     private static final int REBOOT_BUTTON_W = 42;
     private static final int REBOOT_BUTTON_H = 12;
-    private static final int REBOOT_BUTTON_X = ENERGY_BAR_X - GAP - REBOOT_BUTTON_W;
+    /**
+     * Preview + digging mode stacked; arrow cluster; reboot/redstone on the right.
+     * The whole cluster is centered on the 320px chrome.
+     */
+    private static final int PREVIEW_BUTTON_W = 46;
+    private static final int ARROW_GROUP_WIDTH = 3 * BUTTON_W + 2 * GAP;
+    private static final int BUTTON_CLUSTER_WIDTH = PREVIEW_BUTTON_W + GAP + ARROW_GROUP_WIDTH + GAP + REBOOT_BUTTON_W;
+    private static final int PREVIEW_BUTTON_X = (QuarryMenu.GUI_WIDTH - BUTTON_CLUSTER_WIDTH) / 2;
+    private static final int ARROW_GROUP_LEFT_X = PREVIEW_BUTTON_X + PREVIEW_BUTTON_W + GAP;
+    private static final int ARROW_GROUP_CENTER_X = ARROW_GROUP_LEFT_X + ARROW_GROUP_WIDTH / 2;
+    private static final int REBOOT_BUTTON_X = ARROW_GROUP_LEFT_X + ARROW_GROUP_WIDTH + GAP;
     private static final int REBOOT_BUTTON_Y = ROW2_Y;
     private static final int REDSTONE_X = REBOOT_BUTTON_X + (REBOOT_BUTTON_W - MachineGuiButtons.ICON_SIZE) / 2;
     private static final int REDSTONE_Y = REBOOT_BUTTON_Y - GAP - MachineGuiButtons.ICON_SIZE;
-    private static final int PREVIEW_BUTTON_X = QuarryMenu.CONTROL_BAND_LEFT + 1;
-    private static final int PREVIEW_BUTTON_W = 46;
-    private static final int ARROW_GROUP_LEFT_X = PREVIEW_BUTTON_X + PREVIEW_BUTTON_W + GAP;
-    private static final int ARROW_GROUP_WIDTH = 3 * BUTTON_W + 2 * GAP;
-    private static final int ARROW_GROUP_CENTER_X = ARROW_GROUP_LEFT_X + ARROW_GROUP_WIDTH / 2;
     private static final int PREVIEW_BUTTON_Y = ROW1_Y;
     private static final int SIZE_LABEL_Y = ROW2_Y + BUTTON_H + 2;
-    private static final int CHUNKS_LABEL_Y = QuarryMenu.EQUIPMENT_SLOTS_Y + 18 + 2;
+    private static final int CHUNKS_LABEL_Y = 156;
     private static final int DIGGING_MODE_X = PREVIEW_BUTTON_X;
     private static final int DIGGING_MODE_Y = ROW2_Y;
     private static final int DIGGING_MODE_W = PREVIEW_BUTTON_W;
     private static final int DISABLED_SLOT_OVERLAY = 0xA0000000;
 
     /**
-     * Tank frames baked into {@code quarry.png}: the fill area is 12x54 and the frame adds a 1px inset border.
-     * Index order: 0 left-upper, 1 right-upper, 2 left-lower, 3 right-lower. Coordinates are the frame origin.
+     * iska_lib {@code fluid_tank.png} frames (20x40). Fill area is inset by 1px.
+     * Index order: 0 left-upper, 1 right-upper, 2 left-lower, 3 right-lower.
      */
-    private static final int TANK_FILL_WIDTH = 12;
-    private static final int TANK_FILL_HEIGHT = 54;
+    private static final int TANK_FILL_WIDTH = 18;
+    private static final int TANK_FILL_HEIGHT = 38;
     private static final int TANK_FILL_INSET = 1;
-    private static final int TANK_OUTER_W = TANK_FILL_WIDTH + 2 * TANK_FILL_INSET;
-    private static final int TANK_OUTER_H = TANK_FILL_HEIGHT + 2 * TANK_FILL_INSET;
-    private static final int[] TANK_BAR_X = {9, 197, 9, 197};
-    private static final int[] TANK_BAR_Y = {23, 23, 97, 97};
+    private static final int TANK_OUTER_W = QuarryGuiChrome.TANK_W;
+    private static final int TANK_OUTER_H = QuarryGuiChrome.TANK_H;
+    private static final int[] TANK_BAR_X = {8, 292, 8, 292};
+    private static final int[] TANK_BAR_Y = {
+            QuarryMenu.BUFFER_SLOTS_Y,
+            QuarryMenu.BUFFER_SLOTS_Y,
+            QuarryMenu.BUFFER_SLOTS_Y + 56,
+            QuarryMenu.BUFFER_SLOTS_Y + 56
+    };
     private static final int TANK_DUMP_W = 14;
     private static final int TANK_DUMP_H = 12;
     private static final int TANK_DUMP_GAP_BELOW = 3;
@@ -375,11 +379,18 @@ public class QuarryScreen extends AbstractContainerScreen<QuarryMenu> {
 
     @Override
     protected void renderBg(GuiGraphics guiGraphics, float partialTick, int mouseX, int mouseY) {
-        guiGraphics.blit(BACKGROUND, this.leftPos, this.topPos, 0, 0, this.imageWidth, this.imageHeight,
-                QuarryMenu.GUI_WIDTH, QuarryMenu.GUI_HEIGHT);
+        QuarryGuiChrome.blitMainBack(guiGraphics, this.leftPos, this.topPos);
+        QuarryGuiChrome.blitMachineSlots(guiGraphics, menu, this.leftPos, this.topPos);
+        renderTankFrames(guiGraphics);
         renderTankFluids(guiGraphics);
         renderGhostItems(guiGraphics);
         renderDisabledEquipmentSlots(guiGraphics);
+    }
+
+    private void renderTankFrames(GuiGraphics guiGraphics) {
+        for (int tank = 0; tank < QuarryBlockEntity.TANK_COUNT; tank++) {
+            QuarryGuiChrome.blitTank(guiGraphics, leftPos + TANK_BAR_X[tank], topPos + TANK_BAR_Y[tank]);
+        }
     }
 
     private void renderTankFluids(GuiGraphics guiGraphics) {
@@ -516,15 +527,7 @@ public class QuarryScreen extends AbstractContainerScreen<QuarryMenu> {
     private void renderEnergyBar(GuiGraphics guiGraphics) {
         int energy = menu.getEnergyStored();
         int maxEnergy = Math.max(1, menu.getMaxEnergyStored());
-        int barX = leftPos + ENERGY_BAR_X;
-        int barY = topPos + ENERGY_BAR_Y;
-        guiGraphics.blit(ENERGY_BAR_TEXTURE, barX, barY, 8, 0, ENERGY_BAR_WIDTH, ENERGY_BAR_HEIGHT, 16, 32);
-        if (energy > 0) {
-            int energyHeight = (energy * ENERGY_BAR_HEIGHT) / maxEnergy;
-            int energyY = barY + (ENERGY_BAR_HEIGHT - energyHeight);
-            guiGraphics.blit(ENERGY_BAR_TEXTURE, barX, energyY, 0, ENERGY_BAR_HEIGHT - energyHeight,
-                    ENERGY_BAR_WIDTH, energyHeight, 16, 32);
-        }
+        QuarryGuiChrome.blitEnergy(guiGraphics, leftPos + ENERGY_BAR_X, topPos + ENERGY_BAR_Y, energy, maxEnergy);
     }
 
     private void renderEnergyTooltip(GuiGraphics guiGraphics, int mouseX, int mouseY) {
