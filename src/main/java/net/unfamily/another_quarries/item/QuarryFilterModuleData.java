@@ -19,7 +19,18 @@ import java.util.List;
  * pump module. Both share the same editor GUI; the stack decides the component and sanitization rules.
  */
 public final class QuarryFilterModuleData {
+    /** Drain-all default for a newly obtained pump module (allow list + catch-all). */
+    public static final List<String> DEFAULT_PUMP_DRAIN_LIST =
+            List.of(QuarryFluidFilterMatcher.ANYTHING_ELSE);
+
     private QuarryFilterModuleData() {}
+
+    /** Fresh pump stack with the default allow-all drain list. Does not rewrite existing stacks. */
+    public static ItemStack createDefaultPumpStack() {
+        ItemStack stack = new ItemStack(ModItems.MODULE_PUMP.get());
+        stack.set(ModDataComponents.DRAIN_FILTERS.get(), DEFAULT_PUMP_DRAIN_LIST);
+        return stack;
+    }
 
     public static boolean isFilterModule(ItemStack stack) {
         return !stack.isEmpty() && stack.is(ModItems.MODULE_FILTER.get());
@@ -129,7 +140,12 @@ public final class QuarryFilterModuleData {
         ItemStack copy = stack.copy();
         List<String> sanitized = sanitizeAll(isPumpModule(stack), lines);
         if (sanitized.isEmpty()) {
-            copy.remove(componentFor(stack));
+            // Keep an explicit empty drain list so a cleared pump stays idle instead of reverting to the default.
+            if (isPumpModule(stack)) {
+                copy.set(componentFor(stack), List.of());
+            } else {
+                copy.remove(componentFor(stack));
+            }
         } else {
             copy.set(componentFor(stack), sanitized);
         }

@@ -5,6 +5,10 @@ import net.minecraft.core.Direction;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import org.jspecify.annotations.Nullable;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.inventory.ContainerLevelAccess;
@@ -26,21 +30,21 @@ import net.unfamily.another_quarries.util.QuarryAreaLogic;
 import java.util.List;
 
 public class QuarryMenu extends AbstractContainerMenu {
-    public static final int GUI_WIDTH = 220;
-    public static final int GUI_HEIGHT = 240;
+    public static final int GUI_WIDTH = 320;
+    public static final int GUI_HEIGHT = 256;
 
-    public static final int BUFFER_SLOTS_X = 30;
-    public static final int BUFFER_SLOTS_Y = 25;
-    public static final int EQUIPMENT_SLOTS_X = 30;
-    public static final int EQUIPMENT_SLOTS_Y = 126;
-    public static final int PLAYER_INVENTORY_X = 30;
-    public static final int PLAYER_INVENTORY_Y = 158;
-    public static final int PLAYER_HOTBAR_Y = 216;
+    public static final int BUFFER_SLOTS_X = 80;
+    public static final int BUFFER_SLOTS_Y = 24;
+    public static final int EQUIPMENT_SLOTS_X = 80;
+    public static final int EQUIPMENT_SLOTS_Y = 82;
+    public static final int PLAYER_INVENTORY_X = 80;
+    public static final int PLAYER_INVENTORY_Y = 171;
+    public static final int PLAYER_HOTBAR_Y = 229;
 
-    public static final int CONTROL_BAND_LEFT = 29;
-    public static final int CONTROL_BAND_TOP = 81;
-    public static final int CONTROL_BAND_RIGHT = 191;
-    public static final int CONTROL_BAND_BOTTOM = 121;
+    public static final int CONTROL_BAND_LEFT = 32;
+    public static final int CONTROL_BAND_TOP = 102;
+    public static final int CONTROL_BAND_RIGHT = 268;
+    public static final int CONTROL_BAND_BOTTOM = 168;
     public static final int CONTROL_BAND_WIDTH = CONTROL_BAND_RIGHT - CONTROL_BAND_LEFT;
     public static final int CONTROL_BAND_HEIGHT = CONTROL_BAND_BOTTOM - CONTROL_BAND_TOP;
 
@@ -171,15 +175,35 @@ public class QuarryMenu extends AbstractContainerMenu {
         addPlayerHotbar(playerInventory);
     }
 
-    /** Client factory: extra payload is quarry {@code BlockPos}. */
-    public static QuarryMenu createClient(int containerId, Inventory playerInventory, FriendlyByteBuf extra) {
-        BlockPos pos = extra.readBlockPos();
+    /** Client factory: extra payload is quarry {@code BlockPos}. Spectator opens can pass a null buffer. */
+    public static QuarryMenu createClient(int containerId, Inventory playerInventory, @Nullable FriendlyByteBuf extra) {
+        Player player = playerInventory.player;
+        Level level = player.level();
+        BlockPos pos = extra != null ? extra.readBlockPos() : lookedAtBlockPos(player);
+        if (pos == null) {
+            throw new IllegalStateException("Missing quarry BlockPos for menu");
+        }
+        if (extra == null) {
+            if (level.getBlockEntity(pos) instanceof QuarryBlockEntity quarry) {
+                return new QuarryMenu(containerId, playerInventory, quarry);
+            }
+            throw new IllegalStateException("Missing QuarryBlockEntity for menu at " + pos);
+        }
         QuarryMenu menu = new QuarryMenu(containerId, playerInventory);
         menu.clientMenuPos = pos;
-        if (playerInventory.player.level() != null) {
-            menu.clientLevelAccess = ContainerLevelAccess.create(playerInventory.player.level(), pos);
+        if (level != null) {
+            menu.clientLevelAccess = ContainerLevelAccess.create(level, pos);
         }
         return menu;
+    }
+
+    @Nullable
+    private static BlockPos lookedAtBlockPos(Player player) {
+        HitResult hit = player.pick(player.blockInteractionRange(), 0.0F, false);
+        if (hit instanceof BlockHitResult blockHit && hit.getType() == HitResult.Type.BLOCK) {
+            return blockHit.getBlockPos();
+        }
+        return null;
     }
 
     private static ContainerData createContainerData(QuarryBlockEntity be) {

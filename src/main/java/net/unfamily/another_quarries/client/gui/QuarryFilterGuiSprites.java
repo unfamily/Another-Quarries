@@ -12,11 +12,11 @@ public final class QuarryFilterGuiSprites {
     public static final Identifier SINGLE_SLOT =
             Identifier.fromNamespaceAndPath(AnotherQuarries.MOD_ID, "textures/gui/single_slot.png");
     public static final Identifier SCROLLER =
-            Identifier.fromNamespaceAndPath(AnotherQuarries.MOD_ID, "textures/gui/scroller.png");
+            Identifier.fromNamespaceAndPath("iska_lib", "textures/gui/scroller.png");
     public static final Identifier SINGLE_SLOT_COPY =
             Identifier.fromNamespaceAndPath(AnotherQuarries.MOD_ID, "textures/gui/single_slot_copy.png");
     public static final Identifier FILTER_BACKGROUND =
-            Identifier.fromNamespaceAndPath(AnotherQuarries.MOD_ID, "textures/gui/backgrounds/filter.png");
+            Identifier.fromNamespaceAndPath("iska_lib", "textures/gui/main_back.png");
     public static final Identifier VALID_KEYS_BACKGROUND =
             Identifier.fromNamespaceAndPath(AnotherQuarries.MOD_ID, "textures/gui/backgrounds/filter_valid_keys.png");
 

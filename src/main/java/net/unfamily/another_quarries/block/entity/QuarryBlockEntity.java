@@ -3,6 +3,7 @@ package net.unfamily.another_quarries.block.entity;
 import net.minecraft.core.BlockPos;
 import com.mojang.serialization.Codec;
 import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -13,6 +14,7 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.TypedEntityData;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -55,6 +57,7 @@ import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 public class QuarryBlockEntity extends BlockEntity implements MenuProvider, QuarryFluidRules.Sink {
     public static final int BUFFER_SLOT_COUNT = 27;
@@ -94,6 +97,12 @@ public class QuarryBlockEntity extends BlockEntity implements MenuProvider, Quar
     private int redstoneMode;
     private QuarryDiggingMode diggingMode = QuarryDiggingMode.VOLUME;
     private boolean previousCanWork;
+    /** Skip spill while a harvest is expected to copy BE data onto the dropped item. */
+    private boolean pendingKeepOnDrop;
+    /** True after contents were written to the dropped item or already spilled. */
+    private boolean dropResolved;
+    @Nullable
+    private UUID ownerPlayer;
 
     private final QuarryBufferHandler bufferHandler;
     private final ItemStackHandler equipmentHandler;
@@ -492,10 +501,24 @@ public class QuarryBlockEntity extends BlockEntity implements MenuProvider, Quar
                 QuarryDrillAssigner.resolveDrill(equipment));
     }
 
+    public @Nullable UUID getOwnerPlayer() {
+        return ownerPlayer;
+    }
+
+    /** Assigns the first interacting/placing player when the quarry has no owner yet. */
+    public void claimOwnerIfMissing(Player player) {
+        if (ownerPlayer != null || player == null) {
+            return;
+        }
+        ownerPlayer = player.getUUID();
+        setChanged();
+    }
+
     public void openMenu(Player player) {
         if (!(player instanceof ServerPlayer serverPlayer)) {
             return;
         }
+        claimOwnerIfMissing(serverPlayer);
         serverPlayer.openMenu(this, buf -> buf.writeBlockPos(getBlockPos()));
     }
 
@@ -562,8 +585,24 @@ public class QuarryBlockEntity extends BlockEntity implements MenuProvider, Quar
         be.updateMiningChunkTickets(serverLevel);
     }
 
+    public void markPendingKeepOnDrop() {
+        pendingKeepOnDrop = true;
+    }
+
+    /** Spill buffer and equipment unless a keep-on-drop harvest is still pending. */
+    public void spillUnlessKept() {
+        if (pendingKeepOnDrop || dropResolved) {
+            return;
+        }
+        spillContents();
+    }
+
     public void drops() {
-        if (level == null || level.isClientSide()) {
+        spillContents();
+    }
+
+    private void spillContents() {
+        if (dropResolved || level == null || level.isClientSide()) {
             return;
         }
         for (int i = 0; i < bufferHandler.getSlots(); i++) {
@@ -580,11 +619,31 @@ public class QuarryBlockEntity extends BlockEntity implements MenuProvider, Quar
                 equipmentHandler.setStackInSlot(i, ItemStack.EMPTY);
             }
         }
+        dropResolved = true;
+        pendingKeepOnDrop = false;
         setChanged();
     }
 
     public ItemStack createDropStack(BlockState state) {
-        return new ItemStack(state.getBlock());
+        ItemStack stack = new ItemStack(state.getBlock());
+        if (level != null) {
+            stack.set(
+                    DataComponents.BLOCK_ENTITY_DATA,
+                    TypedEntityData.of(getType(), saveWithoutMetadata(level.registryAccess())));
+            stack.applyComponents(collectComponents());
+        }
+        dropResolved = true;
+        pendingKeepOnDrop = false;
+        return stack;
+    }
+
+    @Override
+    public void preRemoveSideEffects(BlockPos pos, BlockState state) {
+        if (level != null && !level.isClientSide()) {
+            setPreviewEnabled(false);
+            spillUnlessKept();
+        }
+        super.preRemoveSideEffects(pos, state);
     }
 
     private void updateMiningChunkTickets(ServerLevel serverLevel) {
@@ -625,6 +684,9 @@ public class QuarryBlockEntity extends BlockEntity implements MenuProvider, Quar
         output.putInt("RedstoneMode", redstoneMode);
         output.putInt("Energy", energyStorage.getEnergyStored());
         output.putBoolean("PreviousCanWork", previousCanWork);
+        if (ownerPlayer != null) {
+            output.putString("ownerPlayer", ownerPlayer.toString());
+        }
         output.putInt("EquipmentVersion", QuarryEquipmentSlots.EQUIPMENT_LAYOUT_VERSION);
         saveHandlerSlots(output, "Buffer", bufferHandler);
         saveHandlerSlots(output, "Equipment", equipmentHandler);
@@ -661,6 +723,7 @@ public class QuarryBlockEntity extends BlockEntity implements MenuProvider, Quar
         diggingMode = QuarryDiggingMode.fromId(input.getIntOr("DiggingMode", QuarryDiggingMode.VOLUME.getId()));
         redstoneMode = normalizeRedstoneMode(input.getIntOr("RedstoneMode", 0));
         previousCanWork = input.getBooleanOr("PreviousCanWork", false);
+        ownerPlayer = parseOwner(input.getStringOr("ownerPlayer", ""));
         energyStorage.setEnergy(input.getIntOr("Energy", 0));
         loadEquipmentFromSave(input, equipmentHandler);
         loadBufferFromSave(input, bufferHandler);
@@ -698,6 +761,17 @@ public class QuarryBlockEntity extends BlockEntity implements MenuProvider, Quar
     private static void loadBufferFromSave(ValueInput input, ItemStackHandler handler) {
         clearHandlerSlots(handler);
         loadHandlerSlots(input, "Buffer", handler);
+    }
+
+    private static @Nullable UUID parseOwner(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        try {
+            return UUID.fromString(raw);
+        } catch (IllegalArgumentException ignored) {
+            return null;
+        }
     }
 
     private static int resolveEquipmentVersion(ValueInput input) {

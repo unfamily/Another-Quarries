@@ -2,6 +2,7 @@ package net.unfamily.another_quarries.client.gui;
 
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.world.InteractionHand;
+import org.jspecify.annotations.Nullable;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -31,9 +32,19 @@ public class QuarryFilterModuleMenu extends AbstractContainerMenu {
     private int playerSlotStart = -1;
     private boolean clientDestroyFiltersDirty;
 
-    public static QuarryFilterModuleMenu create(int containerId, Inventory playerInventory, FriendlyByteBuf extra) {
-        InteractionHand hand = InteractionHand.STREAM_CODEC.decode(extra);
+    public static QuarryFilterModuleMenu create(int containerId, Inventory playerInventory, @Nullable FriendlyByteBuf extra) {
+        InteractionHand hand = extra != null ? InteractionHand.STREAM_CODEC.decode(extra) : lookedAtHand(playerInventory.player);
         return new QuarryFilterModuleMenu(containerId, playerInventory, hand);
+    }
+
+    private static InteractionHand lookedAtHand(Player player) {
+        if (isValidHandStack(player, InteractionHand.MAIN_HAND)) {
+            return InteractionHand.MAIN_HAND;
+        }
+        if (isValidHandStack(player, InteractionHand.OFF_HAND)) {
+            return InteractionHand.OFF_HAND;
+        }
+        throw new IllegalStateException("Missing filter module hand for menu");
     }
 
     public QuarryFilterModuleMenu(int containerId, Inventory playerInventory, InteractionHand editHand) {

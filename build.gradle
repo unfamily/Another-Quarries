@@ -132,8 +132,8 @@ dependencies {
         implementation files(iskaLibLocalJar)
         localRuntime files(iskaLibLocalJar)
     } else {
-        implementation "curse.maven:iskanderts-library-1516512:9358043"
-        localRuntime "curse.maven:iskanderts-library-1516512:9358043"
+        implementation "curse.maven:iskanderts-library-1516512:10425566"
+        localRuntime "curse.maven:iskanderts-library-1516512:10425566"
     }
 
     tasks.register('syncIskaLibToRunMods', Copy) {

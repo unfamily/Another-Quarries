@@ -8,6 +8,7 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import net.unfamily.another_quarries.AnotherQuarries;
+import net.unfamily.another_quarries.item.QuarryFilterModuleData;
 
 public final class ModCreativeModeTabs {
     public static final DeferredRegister<CreativeModeTab> CREATIVE_MODE_TABS =
@@ -29,7 +30,7 @@ public final class ModCreativeModeTabs {
                         output.accept(ModItems.MODULE_SILK_TOUCH.get());
                         output.accept(ModItems.MODULE_FORTUNE.get());
                         output.accept(ModItems.MODULE_FILTER.get());
-                        output.accept(ModItems.MODULE_PUMP.get());
+                        output.accept(QuarryFilterModuleData.createDefaultPumpStack());
                         output.accept(ModItems.MODULE_ENCHANT.get());
                     })
                     .build());

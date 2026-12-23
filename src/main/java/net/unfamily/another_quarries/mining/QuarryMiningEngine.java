@@ -49,11 +49,13 @@ public final class QuarryMiningEngine {
         if (!(level instanceof ServerLevel serverLevel)) {
             return false;
         }
+        QuarryMiningContext.activate(quarry);
         QuarryFluidMining.activate(quarry.createFluidRules());
         try {
             return tickServer(serverLevel, level);
         } finally {
             QuarryFluidMining.deactivate();
+            QuarryMiningContext.deactivate();
         }
     }
 

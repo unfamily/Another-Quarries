@@ -12,7 +12,9 @@ import java.util.function.Consumer;
 /** Valid-keys help overlay for the quarry destroy-filter GUI (subset of Another Dynamics filter help). */
 public final class QuarryFilterHelpRenderer {
     public static final int HELP_TEXT_X = 14;
+    private static final int HELP_TEXT_RIGHT = QuarryFilterGuiLayout.PANEL_WIDTH - 14;
     private static final int GAP_BELOW_TITLE = 10;
+    private static final int WRAP_LINE_GAP = 1;
     private static final int BODY_COLOR = QuarryFilterGuiLayout.FILTER_ENTRY_TEXT_COLOR;
     private static final int EXAMPLE_COLOR = 0xFF0066CC;
     private static final int EXAMPLE_HOVER_COLOR = 0xFF0066FF;
@@ -45,6 +47,16 @@ public final class QuarryFilterHelpRenderer {
 
         public void clearExamples() {
             examples.clear();
+        }
+    }
+
+    private static final class DrawCursor {
+        int x;
+        int y;
+
+        DrawCursor(int x, int y) {
+            this.x = x;
+            this.y = y;
         }
     }
 
@@ -128,29 +140,59 @@ public final class QuarryFilterHelpRenderer {
             Frame frame,
             String keyPrefix,
             int y) {
-        Component before = Component.translatable(keyPrefix);
-        Component example = Component.translatable(keyPrefix + ".example");
-        Component after = Component.translatable(keyPrefix + ".after");
-        String beforeText = before.getString();
-        String exampleText = example.getString();
-        String afterText = after.getString();
-        int x = HELP_TEXT_X;
-        int beforeWidth = font.width(beforeText);
-        graphics.text(font, before, x, y, BODY_COLOR, false);
-        int exampleX = x + beforeWidth;
+        String beforeText = Component.translatable(keyPrefix).getString();
+        String exampleText = Component.translatable(keyPrefix + ".example").getString();
+        String afterText = Component.translatable(keyPrefix + ".after").getString();
+
+        DrawCursor cursor = drawWrappedBody(graphics, font, beforeText, HELP_TEXT_X, y);
         int exampleWidth = font.width(exampleText);
-        boolean hovered = panelMouseX >= exampleX && panelMouseX <= exampleX + exampleWidth
-                && panelMouseY >= y && panelMouseY <= y + font.lineHeight;
+        if (cursor.x > HELP_TEXT_X && cursor.x + exampleWidth > HELP_TEXT_RIGHT) {
+            cursor.x = HELP_TEXT_X;
+            cursor.y += font.lineHeight + WRAP_LINE_GAP;
+        }
+        boolean hovered = panelMouseX >= cursor.x && panelMouseX <= cursor.x + exampleWidth
+                && panelMouseY >= cursor.y && panelMouseY <= cursor.y + font.lineHeight;
         int exampleColor = hovered ? EXAMPLE_HOVER_COLOR : EXAMPLE_COLOR;
-        graphics.text(font, Component.literal(exampleText), exampleX, y, exampleColor, false);
+        graphics.text(font, Component.literal(exampleText), cursor.x, cursor.y, exampleColor, false);
         if (hovered) {
-            int underlineY = y + font.lineHeight;
-            graphics.fill(exampleX, underlineY, exampleX + exampleWidth, underlineY + 1, exampleColor);
+            int underlineY = cursor.y + font.lineHeight;
+            graphics.fill(cursor.x, underlineY, cursor.x + exampleWidth, underlineY + 1, exampleColor);
         }
-        frame.examples().add(new ExampleHit(exampleText, exampleX, y, exampleWidth));
+        frame.examples().add(new ExampleHit(exampleText, cursor.x, cursor.y, exampleWidth));
+        cursor.x += exampleWidth;
         if (!afterText.isEmpty()) {
-            graphics.text(font, after, exampleX + exampleWidth, y, BODY_COLOR, false);
+            cursor = drawWrappedBody(graphics, font, afterText, cursor.x, cursor.y);
         }
-        return y;
+        return cursor.y;
+    }
+
+    private static DrawCursor drawWrappedBody(
+            GuiGraphicsExtractor graphics, Font font, String text, int startX, int startY) {
+        int x = startX;
+        int y = startY;
+        if (text.isEmpty()) {
+            return new DrawCursor(x, y);
+        }
+        String[] parts = text.split("(?<= )");
+        for (String part : parts) {
+            if (part.isEmpty()) {
+                continue;
+            }
+            String draw = part;
+            int width = font.width(draw);
+            if (x > HELP_TEXT_X && x + width > HELP_TEXT_RIGHT) {
+                x = HELP_TEXT_X;
+                y += font.lineHeight + WRAP_LINE_GAP;
+                if (draw.startsWith(" ")) {
+                    draw = draw.substring(1);
+                    width = font.width(draw);
+                }
+            }
+            if (!draw.isEmpty()) {
+                graphics.text(font, Component.literal(draw), x, y, BODY_COLOR, false);
+                x += width;
+            }
+        }
+        return new DrawCursor(x, y);
     }
 }
