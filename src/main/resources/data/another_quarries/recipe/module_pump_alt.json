@@ -18,6 +18,9 @@
   },
   "result": {
     "id": "another_quarries:module_pump",
-    "count": 1
+    "count": 1,
+    "components": {
+      "another_quarries:drain_filters": ["&anything_else"]
+    }
   }
 }
